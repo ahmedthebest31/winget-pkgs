@@ -1,3 +1,4 @@
+# rerun with final manifest
 name: zajel-validate
 on:
   push:
