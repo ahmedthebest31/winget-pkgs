@@ -1,0 +1,50 @@
+name: zajel-validate
+on:
+  push:
+    branches: [zajel-validate]
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: zajel-1.0.0
+      - name: winget available
+        shell: pwsh
+        run: |
+          if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+            Install-PackageProvider -Name NuGet -Force | Out-Null
+            Install-Module Microsoft.WinGet.Client -Force -Repository PSGallery | Out-Null
+            Repair-WinGetPackageManager -AllUsers
+          }
+          winget --version
+      - name: validate
+        shell: pwsh
+        run: |
+          winget settings --enable LocalManifestFiles
+          winget validate --manifest manifests/a/AhmedSamy/Zajel/1.0.0
+          Write-Host "VALIDATE_EXIT=$LASTEXITCODE"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: install
+        shell: pwsh
+        run: |
+          winget install --manifest manifests/a/AhmedSamy/Zajel/1.0.0 --accept-package-agreements --accept-source-agreements --disable-interactivity
+          Write-Host "INSTALL_EXIT=$LASTEXITCODE"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: run it
+        shell: pwsh
+        run: |
+          $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User') + ';' + "$env:LOCALAPPDATA\Microsoft\WinGet\Links"
+          $c = Get-Command zajel -ErrorAction Stop
+          Write-Host "COMMAND=$($c.Source)"
+          $p = Start-Process zajel -PassThru
+          Start-Sleep 5
+          if ($p.HasExited) { Write-Host "EXITED $($p.ExitCode)"; exit 1 }
+          Write-Host "RUNNING_OK pid $($p.Id)"
+          Stop-Process $p -Force
+      - name: uninstall
+        shell: pwsh
+        run: |
+          winget uninstall --manifest manifests/a/AhmedSamy/Zajel/1.0.0 --disable-interactivity
+          Write-Host "UNINSTALL_EXIT=$LASTEXITCODE"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
